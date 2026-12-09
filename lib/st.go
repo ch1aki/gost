@@ -23,14 +23,12 @@ type St struct {
 	Variance   bool
 	Population bool
 
-	count    int64
-	min      float64
-	max      float64
-	sum      float64
-	mean     float64
-	stddev   float64
-	variance float64
-	sumsq    float64
+	count int64
+	min   float64
+	max   float64
+	sum   float64
+	mean  float64
+	sumsq float64
 }
 
 func (s *St) Process(input float64) {
@@ -55,7 +53,6 @@ func (s *St) Process(input float64) {
 	s.mean += (input - s.mean) / float64(s.count)
 
 	s.sumsq += (input - s.mean) * (input - oldM)
-	s.variance, s.stddev = s.moments()
 }
 
 // moments derives variance and standard deviation from the running sum of
@@ -65,10 +62,13 @@ func (s *St) moments() (variance, stddev float64) {
 	if s.Population {
 		denom = float64(s.count)
 	}
-	if denom == 0 {
+	if denom <= 0 {
 		return math.NaN(), math.NaN()
 	}
 	variance = s.sumsq / denom
+	if variance <= 0 {
+		variance = 0
+	}
 	return variance, math.Sqrt(variance)
 }
 
