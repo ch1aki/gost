@@ -109,7 +109,7 @@ func TestMarkdownTableFormatter(t *testing.T) {
 }
 
 // moments is the sample accumulated by Process. Variance and Stddev use the
-// sample definition (divide by n-1), which is what Process computes today.
+// sample definition (divide by n-1), derived by St.moments.
 // Fields are exported so go-cmp can report them; the type itself stays local.
 type moments struct {
 	Count    int64
@@ -173,18 +173,44 @@ func TestProcessMoments(t *testing.T) {
 			for _, v := range tt.input {
 				s.Process(v)
 			}
+			variance, stddev := s.moments()
 			got := moments{
 				Count:    s.count,
 				Min:      s.min,
 				Max:      s.max,
 				Sum:      s.sum,
 				Mean:     s.mean,
-				Variance: s.variance,
-				Stddev:   s.stddev,
+				Variance: variance,
+				Stddev:   stddev,
 			}
 			checkDiff(t, tt.want, got, opt)
 		})
 	}
+}
+
+func TestMomentsEdgeCases(t *testing.T) {
+	t.Run("zero samples", func(t *testing.T) {
+		for _, pop := range []bool{false, true} {
+			s := St{Population: pop}
+			variance, stddev := s.moments()
+			if !math.IsNaN(variance) || !math.IsNaN(stddev) {
+				t.Errorf("population=%v: moments() = (%v, %v), want (NaN, NaN)", pop, variance, stddev)
+			}
+		}
+	})
+
+	t.Run("negative rounding error clamped to zero", func(t *testing.T) {
+		for _, sumsq := range []float64{-1e-18, math.Copysign(0, -1)} {
+			s := St{count: 2, sumsq: sumsq}
+			variance, stddev := s.moments()
+			if variance != 0 || math.Signbit(variance) {
+				t.Errorf("sumsq=%v: variance = %v, want +0", sumsq, variance)
+			}
+			if stddev != 0 || math.Signbit(stddev) {
+				t.Errorf("sumsq=%v: stddev = %v, want +0", sumsq, stddev)
+			}
+		}
+	})
 }
 
 func TestFewSamples(t *testing.T) {
