@@ -33,6 +33,7 @@ Application Options:
       --variance    variance
       --population  population variance and standard deviation
       --markdown    markdown table format
+      --no-header   omit header row
 
 Help Options:
   -h, --help        Show this help message
@@ -54,7 +55,9 @@ With no column flags, gost prints N, MIN, MAX, SUM, MEAN, and STDDEV.
 (divide by n−1). For one value those two cells are `NA`, because the sample
 statistic is undefined. `--population` divides by n instead; one value is then
 0. N is always an integer. Floats are fixed-point decimals unless `-f` is set.
-`-f` is then a fmt verb, such as `%.2f` or `%g`.
+`-f` is then a fmt verb, such as `%.2f` or `%g`. `--no-header` omits the header
+row and prints tab-separated values without padding (or the data row only with
+`--markdown`).
 
 ```
 $ seq 1 100 | gost
@@ -72,6 +75,9 @@ N	MIN	MAX	SUM	MEAN	STDDEV
 $ printf '1 2 3\n4\n' | gost -f '%.2f' -N -m
 N	MEAN 
 4	2.50	
+
+$ seq 1 100 | gost --no-header -m
+50.5
 ```
 
 ## Authors

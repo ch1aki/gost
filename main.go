@@ -54,6 +54,7 @@ type options struct {
 	Variance   bool   `long:"variance" description:"variance"`
 	Population bool   `long:"population" description:"population variance and standard deviation"`
 	Markdown   bool   `long:"markdown" description:"markdown table format"`
+	NoHeader   bool   `long:"no-header" description:"omit header row"`
 }
 
 func main() {
@@ -103,6 +104,7 @@ func cli(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Stddev:     opts.Stddev,
 		Variance:   opts.Variance,
 		Population: opts.Population,
+		NoHeader:   opts.NoHeader,
 	}
 
 	return run(&s, rest, stdin, stdout, stderr)
