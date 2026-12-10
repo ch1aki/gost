@@ -36,11 +36,14 @@ func TestResolveVersion(t *testing.T) {
 func TestHelpExitsZero(t *testing.T) {
 	for _, arg := range []string{"-h", "--help"} {
 		t.Run(arg, func(t *testing.T) {
-			help := captureOS(t)
-			code := cli([]string{arg}, strings.NewReader(""), io.Discard, io.Discard)
-			text := help()
+			var stdout, stderr bytes.Buffer
+			code := cli([]string{arg}, strings.NewReader(""), &stdout, &stderr)
+			text := stdout.String()
 			if code != 0 {
 				t.Fatalf("cli(%s) = %d, want 0\n%s", arg, code, text)
+			}
+			if stderr.Len() != 0 {
+				t.Fatalf("stderr = %q, want empty", stderr.String())
 			}
 			if !strings.Contains(text, "fixed-point decimal") || strings.Contains(text, "outpuut") || strings.Contains(text, "default: %g") {
 				t.Fatalf("help text = %q", text)
@@ -48,15 +51,48 @@ func TestHelpExitsZero(t *testing.T) {
 			if !strings.Contains(text, "[OPTIONS] [FILE...]") {
 				t.Fatalf("help text = %q, want file arguments in Usage", text)
 			}
+			if !strings.Contains(text, "-v, --version") {
+				t.Fatalf("help text = %q, want version option", text)
+			}
 		})
+	}
+}
+
+func TestVersionFlag(t *testing.T) {
+	for _, arg := range []string{"-v", "--version"} {
+		t.Run(arg, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := cli([]string{arg}, errReader{errors.New("stdin should not be read")}, &stdout, &stderr)
+			if code != 0 {
+				t.Fatalf("cli(%s) = %d, want 0, stderr = %q", arg, code, stderr.String())
+			}
+			if stderr.Len() != 0 {
+				t.Fatalf("stderr = %q, want empty", stderr.String())
+			}
+			if diff := cmp.Diff(currentVersion()+"\n", stdout.String()); diff != "" {
+				t.Errorf("stdout mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestUnknownFlagWritesToStderr(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := cli([]string{"--no-such-flag"}, strings.NewReader(""), &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("cli() = %d, want 1", code)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q, want empty", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "unknown flag") {
+		t.Fatalf("stderr = %q, want unknown flag error", stderr.String())
 	}
 }
 
 func TestInvalidFormatExits(t *testing.T) {
 	for _, format := range []string{"%d", "%s", "hello"} {
 		t.Run(format, func(t *testing.T) {
-			restore := captureOS(t)
-			defer restore()
 			var stdout, stderr bytes.Buffer
 			code := cli([]string{"-f", format}, strings.NewReader("1\n2\n"), &stdout, &stderr)
 			if code != 1 {
@@ -73,8 +109,6 @@ func TestInvalidFormatExits(t *testing.T) {
 }
 
 func TestDefaultFormatFixedPoint(t *testing.T) {
-	restore := captureOS(t)
-	defer restore()
 	var b strings.Builder
 	for i := 1; i <= 10000; i++ {
 		fmt.Fprintf(&b, "%d\n", i)
@@ -104,8 +138,6 @@ func TestDefaultFormatFixedPoint(t *testing.T) {
 }
 
 func TestFormatFlag(t *testing.T) {
-	restore := captureOS(t)
-	defer restore()
 	var stdout, stderr bytes.Buffer
 	code := cli([]string{"-f", "%.2f", "-N", "-m"}, strings.NewReader("1\n2\n"), &stdout, &stderr)
 	if code != 0 {
@@ -117,30 +149,6 @@ func TestFormatFlag(t *testing.T) {
 	}
 	if strings.Contains(out, "2.00") {
 		t.Fatalf("stdout = %q, N must stay an integer", out)
-	}
-}
-
-// captureOS redirects process stdout and stderr, where go-flags writes help
-// and parse errors, and returns a function that restores them and yields stdout.
-func captureOS(t *testing.T) func() string {
-	t.Helper()
-	oldOut, oldErr := os.Stdout, os.Stderr
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	re, we, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Stdout, os.Stderr = w, we
-	return func() string {
-		w.Close()
-		we.Close()
-		os.Stdout, os.Stderr = oldOut, oldErr
-		out, _ := io.ReadAll(r)
-		io.Copy(io.Discard, re)
-		return string(out)
 	}
 }
 
@@ -543,8 +551,6 @@ func TestRunFiles(t *testing.T) {
 }
 
 func TestCLIPopulation(t *testing.T) {
-	restore := captureOS(t)
-	defer restore()
 	var stdout, stderr bytes.Buffer
 	code := cli([]string{"--population", "-m", "--sd", "--variance"}, strings.NewReader("1\n3\n"), &stdout, &stderr)
 	if code != 0 {
@@ -577,8 +583,6 @@ func TestCLIPopulation(t *testing.T) {
 }
 
 func TestCLIFileArgs(t *testing.T) {
-	restore := captureOS(t)
-	defer restore()
 	dir := t.TempDir()
 	name := filepath.Join(dir, "nums.txt")
 	if err := os.WriteFile(name, []byte("1 x\n"), 0o644); err != nil {

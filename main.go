@@ -43,7 +43,7 @@ func resolveVersion(linkVersion, moduleVersion string) string {
 }
 
 type options struct {
-	Version    func() `short:"v" long:"version" description:"show version"`
+	Version    bool   `short:"v" long:"version" description:"show version"`
 	Format     string `short:"f" long:"format" description:"fmt format for float columns (default: fixed-point decimal)"`
 	Count      bool   `short:"N" long:"count" description:"sample size"`
 	Min        bool   `long:"min" description:"minimum"`
@@ -64,20 +64,22 @@ func main() {
 
 func cli(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var opts options
-	opts.Version = func() {
-		fmt.Fprintln(stdout, currentVersion())
-		os.Exit(0)
-	}
-	parser := flags.NewParser(&opts, flags.Default)
+	parser := flags.NewParser(&opts, flags.HelpFlag|flags.PassDoubleDash)
 	parser.Name = "gost"
 	parser.Usage = "[OPTIONS] [FILE...]"
 	rest, err := parser.ParseArgs(args)
 	if err != nil {
 		var fe *flags.Error
 		if errors.As(err, &fe) && fe.Type == flags.ErrHelp {
+			parser.WriteHelp(stdout)
 			return 0
 		}
+		fmt.Fprintln(stderr, err)
 		return 1
+	}
+	if opts.Version {
+		fmt.Fprintln(stdout, currentVersion())
+		return 0
 	}
 	if err := validateFloatFormat(opts.Format); err != nil {
 		fmt.Fprintln(stderr, err.Error())
