@@ -5,6 +5,7 @@ import (
 	"io"
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/olekukonko/tablewriter"
 )
@@ -22,6 +23,7 @@ type St struct {
 	Stddev     bool
 	Variance   bool
 	Population bool
+	NoHeader   bool
 
 	count int64
 	min   float64
@@ -108,6 +110,9 @@ func (s *St) Output(writer io.Writer) {
 		data = append(data, s.formatSampleMoment(variance))
 	}
 
+	if s.NoHeader {
+		header = nil
+	}
 	s.Formatter(writer, header, [][]string{data})
 }
 
@@ -131,6 +136,12 @@ func (s *St) formatSampleMoment(v float64) string {
 }
 
 func PlainTextFormatter(writer io.Writer, header []string, data [][]string) {
+	if len(header) == 0 {
+		for _, row := range data {
+			fmt.Fprintln(writer, strings.Join(row, "\t"))
+		}
+		return
+	}
 	table := tablewriter.NewWriter(writer)
 	table.SetHeader(header)
 	table.SetAutoFormatHeaders(true)
@@ -149,7 +160,9 @@ func PlainTextFormatter(writer io.Writer, header []string, data [][]string) {
 
 func MarkdownTableFormatter(writer io.Writer, header []string, data [][]string) {
 	table := tablewriter.NewWriter(writer)
-	table.SetHeader(header)
+	if len(header) > 0 {
+		table.SetHeader(header)
+	}
 	table.SetBorders(tablewriter.Border{Left: true, Top: false, Right: true, Bottom: false})
 	table.SetCenterSeparator("|")
 	table.AppendBulk(data)

@@ -598,6 +598,56 @@ func TestCLIFileArgs(t *testing.T) {
 	}
 }
 
+func TestCLINoHeader(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		in   string
+		want string
+	}{
+		{
+			name: "single column",
+			args: []string{"--no-header", "-m"},
+			in:   "1\n3\n",
+			want: "2\n",
+		},
+		{
+			name: "multiple columns with format",
+			args: []string{"--no-header", "-f", "%.2f", "-N", "-m"},
+			in:   "1 2 3\n4\n",
+			want: "4\t2.50\n",
+		},
+		{
+			name: "single value default columns",
+			args: []string{"--no-header"},
+			in:   "5\n",
+			want: "1\t5\t5\t5\t5\tNA\n",
+		},
+		{
+			name: "markdown",
+			args: []string{"--no-header", "--markdown", "-N", "-m"},
+			in:   "1\n3\n",
+			want: "| 2 | 2 |\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := cli(tt.args, strings.NewReader(tt.in), &stdout, &stderr)
+			if code != 0 {
+				t.Fatalf("cli(%v) = %d, stderr = %s", tt.args, code, stderr.String())
+			}
+			if stderr.Len() != 0 {
+				t.Fatalf("stderr = %q, want empty", stderr.String())
+			}
+			if diff := cmp.Diff(tt.want, stdout.String()); diff != "" {
+				t.Errorf("stdout mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 // errReader fails on the first read, so Scanner.Err must be checked.
 type errReader struct{ err error }
 

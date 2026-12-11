@@ -108,6 +108,51 @@ func TestMarkdownTableFormatter(t *testing.T) {
 	checkDiff(t, expected, stdout.String())
 }
 
+func TestPlainTextFormatterNoHeader(t *testing.T) {
+	t.Run("multiple columns", func(t *testing.T) {
+		stdout := new(bytes.Buffer)
+		s := St{
+			Formatter: PlainTextFormatter,
+			NoHeader:  true,
+		}
+		for _, v := range []float64{0, 1, 2, 3, 4, 5, 6, 7, 8, 9} {
+			s.Process(v)
+		}
+		s.Output(stdout)
+
+		checkDiff(t, "10\t0\t9\t45\t4.5\t3.0276503540974917\n", stdout.String())
+	})
+
+	t.Run("single column", func(t *testing.T) {
+		stdout := new(bytes.Buffer)
+		s := St{
+			Formatter: PlainTextFormatter,
+			NoHeader:  true,
+			Mean:      true,
+		}
+		for _, v := range []float64{0, 1, 2, 3, 4, 5, 6, 7, 8, 9} {
+			s.Process(v)
+		}
+		s.Output(stdout)
+
+		checkDiff(t, "4.5\n", stdout.String())
+	})
+}
+
+func TestMarkdownTableFormatterNoHeader(t *testing.T) {
+	stdout := new(bytes.Buffer)
+	s := St{
+		Formatter: MarkdownTableFormatter,
+		NoHeader:  true,
+	}
+	for _, v := range []float64{0, 1, 2, 3, 4, 5, 6, 7, 8, 9} {
+		s.Process(v)
+	}
+	s.Output(stdout)
+
+	checkDiff(t, "| 10 | 0 | 9 | 45 | 4.5 | 3.0276503540974917 |\n", stdout.String())
+}
+
 // moments is the sample accumulated by Process. Variance and Stddev use the
 // sample definition (divide by n-1), derived by St.moments.
 // Fields are exported so go-cmp can report them; the type itself stays local.
